@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Generador de Cabeceras 1200×150</title>
+  <style>
+    :root { --gap: 12px; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Arial; }
+    body { margin: 0; background: #111; color: #eee; }
+    .wrap { max-width: 980px; margin: 24px auto; padding: 0 16px; }
+    .card { background: #1c1c1c; border: 1px solid #2a2a2a; border-radius: 14px; padding: 16px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
+    .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: var(--gap); }
+    label { display:block; font-size: 13px; color: #bbb; margin-bottom: 6px; }
+    input[type="text"], input[type="number"], select { width: 100%; padding: 10px 12px; background: #121212; color: #f2f2f2; border: 1px solid #2b2b2b; border-radius: 10px; }
+    button { padding: 10px 14px; border-radius: 10px; border: 1px solid #2b2b2b; background: #2a2a2a; color: #fff; cursor: pointer; }
+    button.primary { background: #3b82f6; border-color: #2563eb; }
+    canvas { width: 100%; height: auto; background: #0d0d0d; border-radius: 10px; border: 1px solid #2b2b2b; }
+    .flex { display:flex; gap: var(--gap); align-items:center; flex-wrap: wrap; }
+    .muted { color:#9aa0a6; font-size:12px; }
+    .spacer { height: 14px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Generador de Cabeceras 1200×150</h1>
+    <p class="muted">Escribí el nombre de la materia, previsualizá y descargá el PNG.</p>
+
+    <div class="card">
+      <div class="row">
+        <div>
+          <label for="materia">Nombre de la materia</label>
+          <input id="materia" type="text" placeholder="p. ej., Programación I" />
+        </div>
+        <div>
+          <label for="font">Fuente</label>
+          <select id="font">
+            <option value="Poppins,Segoe UI,Arial,sans-serif">Poppins / UI</option>
+            <option value="Montserrat,Segoe UI,Arial,sans-serif">Montserrat</option>
+            <option value="Inter,Segoe UI,Arial,sans-serif">Inter</option>
+            <option value="Georgia,serif">Serif (Georgia)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="spacer"></div>
+
+      <div class="row3">
+        <div>
+          <label for="paddingX">Padding horizontal (px)</label>
+          <input id="paddingX" type="number" value="28" min="0" max="200" />
+        </div>
+        <div>
+          <label for="rightSafe">Margen derecho seguro (px)</label>
+          <input id="rightSafe" type="number" value="100" min="0" max="300" />
+        </div>
+        <div>
+          <label for="weight">Peso tipográfico</label>
+          <select id="weight">
+            <option value="600" selected>Semibold</option>
+            <option value="700">Bold</option>
+            <option value="800">ExtraBold</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="spacer"></div>
+
+      <div class="flex">
+        <button class="primary" id="renderBtn">Previsualizar</button>
+        <button id="downloadBtn">Descargar PNG</button>
+        <span class="muted">Tamaño fijo: 1200×150 px</span>
+      </div>
+
+      <div class="spacer"></div>
+
+      <canvas id="cnv" width="1200" height="150" aria-label="Previsualización"></canvas>
+    </div>
+  </div>
+
+  <script>
+    // ------- Helpers -------
+    const cnv = document.getElementById('cnv');
+    const ctx = cnv.getContext('2d');
+    const $  = (id) => document.getElementById(id);
+    const getVal = (id, def = "") => {
+      const el = $(id);
+      return el && "value" in el ? (el.value ?? def) : def;
+    };
+
+    function fitTextToWidth(text, maxWidth, baseFontFamily, weight, maxPx = 72, minPx = 20) {
+      let size = maxPx;
+      while (size >= minPx) {
+        ctx.font = `${weight} ${size}px ${baseFontFamily}`;
+        if (ctx.measureText(text).width <= maxWidth) return size;
+        size--;
+      }
+      return minPx;
+    }
+    function setShadowSoft() {
+      ctx.shadowColor = 'rgba(0,0,0,.35)';
+      ctx.shadowBlur = 4;
+      ctx.shadowOffsetX = 1;
+      ctx.shadowOffsetY = 1;
+    }
+    function clearShadow() {
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0;
+    }
+
+    // ------- Render principal -------
+    function render() {
+      const W = 1200, H = 150;
+
+      // valores desde tus inputs
+      const materiaInput = document.getElementById("materia");
+      const materia = (materiaInput && materiaInput.value.trim() !== "")
+        ? materiaInput.value.trim()
+        : "Materia";
+
+      const fontFamily = getVal("font", "Poppins,Segoe UI,Arial,sans-serif");
+      const weight     = getVal("weight", "700");
+      const padX       = Math.max(0, Number(getVal("paddingX", 28)) || 0);
+      const rightSafe  = Math.max(0, Number(getVal("rightSafe", 100)) || 0);
+
+      // Colores del banner
+      const BG = "#86EBD9";   // turquesa
+      const BAND = "#143447"; // azul oscuro (derecha)
+      const TEXT = "#0b2534"; // texto (legible sobre turquesa)
+      const STROKE = "#0b2534";
+
+      // Fondo
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = BG;
+      ctx.fillRect(0, 0, W, H);
+
+      // Banda curva derecha (para simular tu diseño)
+      ctx.fillStyle = BAND;
+      ctx.beginPath();
+      ctx.moveTo(W-160, 0);
+      ctx.lineTo(W, 0);
+      ctx.lineTo(W, H);
+      ctx.lineTo(W-160, H);
+      ctx.quadraticCurveTo(W-30, H*0.5, W-160, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      // Área útil de texto (alineado a la derecha)
+      const left = padX;
+      const right = W - rightSafe;
+      const availableWidth = Math.max(0, right - left);
+
+      // Tipografía y tamaño
+      const fontSize = fitTextToWidth(materia, availableWidth, fontFamily, weight, 72, 20);
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "right";
+      ctx.font = `${weight} ${fontSize}px ${fontFamily}`;
+
+      // Sombra + contorno suave
+      setShadowSoft();
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = STROKE;
+      ctx.fillStyle = TEXT;
+
+      const x = right;
+      const y = H / 2;
+      ctx.strokeText(materia, x, y);
+      ctx.fillText(materia, x, y);
+      clearShadow();
+    }
+
+    function downloadPNG() {
+      const materiaInput = document.getElementById("materia");
+      const materia = (materiaInput && materiaInput.value.trim() !== "")
+        ? materiaInput.value.trim()
+        : "Materia";
+      const a = document.createElement('a');
+      a.download = `cabecera_${slugify(materia)}.png`;
+      a.href = cnv.toDataURL('image/png');
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    function slugify(s) {
+      return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+               .replace(/[^a-zA-Z0-9]+/g,'_').replace(/(^_|_$)/g,'').toLowerCase();
+    }
+
+    // ------- Eventos -------
+    document.getElementById("renderBtn").addEventListener("click", render);
+    document.getElementById("downloadBtn").addEventListener("click", downloadPNG);
+    document.getElementById("materia").addEventListener("input", render);
+    document.getElementById("font").addEventListener("change", render);
+    document.getElementById("paddingX").addEventListener("input", render);
+    document.getElementById("rightSafe").addEventListener("input", render);
+    document.getElementById("weight").addEventListener("change", render);
+
+    // Primer render
+    render();
+  </script>
+</body>
+</html>
